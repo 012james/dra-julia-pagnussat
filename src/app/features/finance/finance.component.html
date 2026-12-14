@@ -1,0 +1,354 @@
+<header class="page-header">
+  <div>
+    <h1>
+      {{ auth.canViewAllSchedules() ? 'Financeiro e Repasse por Dentista' : 'Meu Financeiro e Repasses' }}
+    </h1>
+    <div class="month-bar">
+      <div class="month-stepper">
+        <button type="button" (click)="changeMonth(-1)" aria-label="Mês anterior">
+          <app-icon name="chevron-left" [size]="15" />
+        </button>
+        <span>{{ formattedMonthLabel() }}</span>
+        <button type="button" (click)="changeMonth(1)" aria-label="Próximo mês">
+          <app-icon name="chevron-right" [size]="15" />
+        </button>
+      </div>
+      <span class="subtitle desktop-only">
+        · Valores dos procedimentos, quitação e porcentagem individual
+      </span>
+    </div>
+  </div>
+
+  @if (auth.isAdmin()) {
+    <div class="header-actions">
+      <button type="button" class="btn-outline btn-with-icon" (click)="openCommissionModal()">
+        <app-icon name="settings" [size]="16" />
+        <span class="desktop-only">Ajustar porcentagens</span>
+        <span class="mobile-only">% Repasses</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-primary btn-with-icon desktop-only"
+        [disabled]="processing()"
+        (click)="closeMonthlyPayout()"
+      >
+        <app-icon name="credit-card" [size]="16" />
+        <span>Fechar repasse</span>
+      </button>
+    </div>
+  }
+</header>
+
+<!-- 4 KPIs -->
+<section class="kpi-grid">
+  <div class="clinical-card kpi-card desktop-only-card">
+    <div class="kpi-top">
+      <span>Total em procedimentos</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="clipboard-list" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">
+      {{ totalProceduresAmount() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+    </strong>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Valores quitados</span>
+      <span class="kpi-icon-badge success">
+        <app-icon name="check" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num text-success">
+      {{ totalPaidAmount() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+    </strong>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Pendente de quitação</span>
+      <span class="kpi-icon-badge error">
+        <app-icon name="clock" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num text-error">
+      {{ totalPendingAmount() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+    </strong>
+  </div>
+
+  <div class="clinical-card kpi-card desktop-only-card">
+    <div class="kpi-top">
+      <span>{{ auth.canViewAllSchedules() ? 'Repasse aos dentistas' : 'Meu repasse previsto' }}</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="percent" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">
+      {{ totalDentistsCommission() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+    </strong>
+  </div>
+</section>
+
+<!-- Cards de Repasse por Dentista -->
+<section
+  class="dentist-cards-grid"
+  [class.single-card]="!auth.canViewAllSchedules() || dentistSummaries().length === 1"
+>
+  @for (item of dentistSummaries(); track item.dentist.uid) {
+    <article class="clinical-card repasse-card">
+      <div class="repasse-top">
+        <div>
+          <h2>{{ item.dentist.name }}</h2>
+          <span class="specialty">{{ item.dentist.specialty || 'Odontologia' }}</span>
+        </div>
+        <span class="rate-pill mono-num">{{ item.dentist.commissionRate }}%</span>
+      </div>
+
+      <div class="repasse-bottom">
+        <div>
+          <span class="label">Repasse previsto</span>
+          <span class="sub-paid mono-num">
+            Quitado: {{ item.commissionPaid | currency : 'BRL' : 'symbol' : '1.2-2' }}
+          </span>
+        </div>
+        <strong class="repasse-total mono-num">
+          {{ item.commissionForecast | currency : 'BRL' : 'symbol' : '1.2-2' }}
+        </strong>
+      </div>
+    </article>
+  }
+</section>
+
+<!-- Tabela / Lista de Quitação por Procedimento -->
+<section class="clinical-card settlement-section">
+  <div class="section-header">
+    <div>
+      <h2>Quitação por procedimento</h2>
+      <p class="hint">Clique em Quitar valor para registrar o pagamento recebido</p>
+    </div>
+
+    <div class="filter-pills">
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="statusFilter() === 'all'"
+        (click)="statusFilter.set('all')"
+      >
+        Todos ({{ monthAppointments().length }})
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="statusFilter() === 'pending'"
+        (click)="statusFilter.set('pending')"
+      >
+        Pendentes
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="statusFilter() === 'paid'"
+        (click)="statusFilter.set('paid')"
+      >
+        Quitados
+      </button>
+    </div>
+  </div>
+
+  <!-- Tabela Desktop -->
+  <div class="table-wrapper desktop-only">
+    <table>
+      <thead>
+        <tr>
+          <th>Paciente e Procedimento</th>
+          <th>Dentista</th>
+          <th>Valor</th>
+          <th>Repasse</th>
+          <th>Status</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (appt of filteredAppointments(); track appt.id) {
+          <tr>
+            <td>
+              <div class="patient-name">{{ appt.patientName }}</div>
+              <div class="sub-text">
+                {{ appt.procedureTitle }} · {{ appt.date.split('-').reverse().join('/') }}
+              </div>
+            </td>
+            <td>{{ appt.dentistName }} ({{ appt.commissionRate }}%)</td>
+            <td class="mono-num">{{ appt.amount | currency : 'BRL' : 'symbol' : '1.2-2' }}</td>
+            <td class="mono-num">
+              {{ appt.commissionAmount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+            </td>
+            <td>
+              <span class="status-pill" [class.paid]="appt.paymentStatus === 'paid'">
+                {{ appt.paymentStatus === 'paid' ? 'Quitado' : 'Pendente' }}
+              </span>
+            </td>
+            <td>
+              @if (appt.paymentStatus === 'pending') {
+                <button type="button" class="btn-primary-sm" (click)="openSettleModal(appt)">
+                  Quitar valor
+                </button>
+              } @else {
+                <span class="paid-info">
+                  Pago via {{ paymentMethodLabel(appt.paymentMethod) }}
+                  @if (appt.payoutClosed) {
+                    · Repasse fechado
+                  }
+                </span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-cell">Nenhum procedimento encontrado neste período.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Cards Mobile -->
+  <div class="mobile-list mobile-only">
+    @for (appt of filteredAppointments(); track appt.id) {
+      <article class="mobile-proc-card">
+        <div class="card-top">
+          <strong>{{ appt.patientName }}</strong>
+          <span class="status-pill" [class.paid]="appt.paymentStatus === 'paid'">
+            {{ appt.paymentStatus === 'paid' ? 'Quitado' : 'Pendente' }}
+          </span>
+        </div>
+
+        <div class="sub-text">
+          {{ appt.procedureTitle }} · {{ appt.dentistName }} ({{ appt.commissionRate }}%)
+        </div>
+
+        <div class="card-bottom">
+          <div>
+            <strong class="mono-num">
+              {{ appt.amount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+            </strong>
+            <span class="repasse-mini mono-num">
+              (Repasse {{ appt.commissionAmount | currency : 'BRL' : 'symbol' : '1.2-2' }})
+            </span>
+          </div>
+
+          @if (appt.paymentStatus === 'pending') {
+            <button type="button" class="btn-primary-sm" (click)="openSettleModal(appt)">
+              Quitar valor
+            </button>
+          } @else {
+            <span class="paid-info">Pago via {{ paymentMethodLabel(appt.paymentMethod) }}</span>
+          }
+        </div>
+      </article>
+    }
+  </div>
+</section>
+
+<!-- MODAL: QUITAR PROCEDIMENTO -->
+@if (settleTarget(); as target) {
+  <div class="modal-backdrop" (click)="settleTarget.set(null)">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+      <h2>Confirmar quitação</h2>
+      <p class="modal-desc">
+        <strong>{{ target.patientName }}</strong> · {{ target.procedureTitle }}
+      </p>
+
+      <div class="settle-summary">
+        <div>
+          <span>Valor recebido</span>
+          <strong class="mono-num">
+            {{ target.amount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+          </strong>
+        </div>
+        <div>
+          <span>Repasse {{ target.dentistName }} ({{ target.commissionRate }}%)</span>
+          <strong class="mono-num">
+            {{ target.commissionAmount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+          </strong>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Forma de pagamento</span>
+        <select
+          [ngModel]="selectedPaymentMethod()"
+          (ngModelChange)="selectedPaymentMethod.set($event)"
+        >
+          <option value="pix">PIX</option>
+          <option value="credit_card">Cartão de Crédito</option>
+          <option value="debit_card">Cartão de Débito</option>
+          <option value="cash">Dinheiro</option>
+          <option value="transfer">Transferência Bancária</option>
+        </select>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" (click)="settleTarget.set(null)">Cancelar</button>
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="processing()"
+          (click)="confirmSettlement()"
+        >
+          {{ processing() ? 'Registrando...' : 'Confirmar pagamento' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL: AJUSTAR PORCENTAGENS DE REPASSE -->
+@if (commissionModalOpen()) {
+  <div class="modal-backdrop" (click)="commissionModalOpen.set(false)">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+      <h2>Ajustar porcentagens de repasse</h2>
+      <p class="modal-desc">
+        O novo percentual será aplicado automaticamente nos próximos agendamentos.
+      </p>
+
+      <div class="rates-list">
+        @for (d of dentists(); track d.uid) {
+          <div class="rate-row">
+            <div>
+              <strong>{{ d.name }}</strong>
+              <div class="sub-text">{{ d.specialty || 'Dentista' }}</div>
+            </div>
+
+            <div class="rate-input-box">
+              <input
+                type="number"
+                min="0"
+                max="100"
+                class="mono-num"
+                [value]="editableRates()[d.uid]"
+                (input)="updateRateValue(d.uid, $any($event.target).value)"
+              />
+              <span>%</span>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-outline" (click)="commissionModalOpen.set(false)">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="processing()"
+          (click)="saveCommissionRates()"
+        >
+          {{ processing() ? 'Salvando...' : 'Salvar porcentagens' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

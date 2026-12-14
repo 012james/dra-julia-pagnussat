@@ -1,0 +1,6 @@
+<span class="status-badge" [attr.data-variant]="variant()">
+  @if (showDot()) {
+    <span class="dot" aria-hidden="true"></span>
+  }
+  <span>{{ label() }}</span>
+</span>

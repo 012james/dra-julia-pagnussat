@@ -60,18 +60,23 @@
           },
           "defaultConfiguration": "production"
         },
-        "serve": {
-          "builder": "@angular-devkit/build-angular:dev-server",
-          "configurations": {
-            "production": {
-              "buildTarget": "dra-julia-pagnussat:build:production"
-            },
-            "development": {
-              "buildTarget": "dra-julia-pagnussat:build:development"
-            }
-          },
-          "defaultConfiguration": "development"
+      "serve": {
+        "builder": "@angular-devkit/build-angular:dev-server",
+        "options": {
+          "headers": {
+            "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+          }
         },
+        "configurations": {
+          "production": {
+            "buildTarget": "dra-julia-pagnussat:build:production"
+          },
+          "development": {
+            "buildTarget": "dra-julia-pagnussat:build:development"
+          }
+        },
+        "defaultConfiguration": "development"
+      },
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n",
           "options": {

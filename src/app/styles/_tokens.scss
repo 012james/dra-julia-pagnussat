@@ -1,0 +1,86 @@
+:root {
+  /* Brand & Accent */
+  --color-primary: #1A535C;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #D2F7FF;
+  --color-on-primary-container: #00363D;
+
+  --color-secondary: #4E6265;
+  --color-secondary-container: #D1E6EB;
+  --color-on-secondary-container: #213337;
+
+  --color-accent: #B84E37;
+  --color-on-accent: #FFFFFF;
+  --color-accent-container: #FFEDE9;
+  --color-on-accent-container: #5E1707;
+
+  /* Semantic Status */
+  --color-success: #1F6E4A;
+  --color-success-container: #E2F5EB;
+  --color-on-success-container: #0F472D;
+
+  --color-warning: #9A5B00;
+  --color-warning-container: #FFF3DB;
+  --color-on-warning-container: #5E3500;
+
+  --color-error: #BA1A1A;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #93000A;
+
+  /* Surfaces & Borders */
+  --color-bg: #F7FAFB;
+  --color-surface: #F7FAFB;
+  --color-surface-card: #FFFFFF;
+  --color-surface-low: #F1F4F5;
+  --color-surface-container: #EBEEEF;
+  --color-on-surface: #181C1D;
+  --color-on-surface-variant: #40484A;
+  --color-outline: #70797A;
+  --color-outline-variant: #C0C8CA;
+
+  /* Typography */
+  --font-display: 'Instrument Sans', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'Red Hat Mono', monospace;
+
+  /* Radii & Motion */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 9999px;
+  --transition-fast: 100ms ease-out;
+  --transition-surface: 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-bg);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, .font-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+}
+
+.mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superfície padrão Soft Clinical */
+.clinical-card {
+  background: var(--color-surface-card);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-lg);
+}

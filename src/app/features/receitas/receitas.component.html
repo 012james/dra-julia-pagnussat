@@ -1,0 +1,238 @@
+<header class="page-header">
+  <div>
+    <h1>Receitas e Atestados</h1>
+    <p class="subtitle">
+      Emissão rápida com timbre da clínica, assinatura/CRO e histórico sincronizado aos prontuários
+    </p>
+  </div>
+
+  <div class="header-actions">
+    <button type="button" class="btn-outline" (click)="openNewModal('atestado')">
+      <span>📋</span>
+      <span>Emitir atestado</span>
+    </button>
+
+    <button type="button" class="btn-primary" (click)="openNewModal('receita')">
+      <span>💊</span>
+      <span>Nova receita</span>
+    </button>
+  </div>
+</header>
+
+<!-- KPIs -->
+<section class="kpi-grid">
+  <div class="clinical-card kpi-card">
+    <span class="kpi-label">Total emitido</span>
+    <strong class="kpi-value mono-num">{{ totalDocsCount() }}</strong>
+    <span class="kpi-hint">Documentos arquivados</span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <span class="kpi-label">Receitas</span>
+    <strong class="kpi-value mono-num">{{ recipesCount() }}</strong>
+    <span class="kpi-hint">Prescrições odontológicas</span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <span class="kpi-label">Atestados</span>
+    <strong class="kpi-value mono-num">{{ certificatesCount() }}</strong>
+    <span class="kpi-hint">Afastamento e comparecimento</span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <span class="kpi-label">Emitidos hoje</span>
+    <strong class="kpi-value mono-num">{{ issuedTodayCount() }}</strong>
+    <span class="kpi-hint">Prontos para impressão/PDF</span>
+  </div>
+</section>
+
+<!-- Barra de Filtros e Busca -->
+<section class="clinical-card toolbar">
+  <div class="filter-pills">
+    <button
+      type="button"
+      class="pill-btn"
+      [class.active]="typeFilter() === 'all'"
+      (click)="typeFilter.set('all')"
+    >
+      Todos ({{ totalDocsCount() }})
+    </button>
+    <button
+      type="button"
+      class="pill-btn"
+      [class.active]="typeFilter() === 'receita'"
+      (click)="typeFilter.set('receita')"
+    >
+      Receitas ({{ recipesCount() }})
+    </button>
+    <button
+      type="button"
+      class="pill-btn"
+      [class.active]="typeFilter() === 'atestado'"
+      (click)="typeFilter.set('atestado')"
+    >
+      Atestados ({{ certificatesCount() }})
+    </button>
+  </div>
+
+  <input
+    type="search"
+    class="search-input"
+    placeholder="Buscar por paciente, título ou dentista..."
+    [value]="searchTerm()"
+    (input)="searchTerm.set($any($event.target).value)"
+  />
+</section>
+
+<!-- Tabela Desktop -->
+<section class="clinical-card table-wrapper desktop-only">
+  <table>
+    <thead>
+      <tr>
+        <th>Data</th>
+        <th>Tipo</th>
+        <th>Paciente</th>
+        <th>Título / Descrição</th>
+        <th>Dentista emissor</th>
+        <th>Arquivo</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (docItem of filteredDocuments(); track docItem.id) {
+        <tr>
+          <td class="mono-num">{{ formatDate(docItem.issuedAt) }}</td>
+          <td>
+            <app-status-badge
+              [label]="docItem.type === 'receita' ? 'Receita' : 'Atestado'"
+              [variant]="docItem.type === 'receita' ? 'primary' : 'warning'"
+            />
+          </td>
+          <td class="patient-name">{{ docItem.patientName }}</td>
+          <td>
+            <div>{{ docItem.title }}</div>
+            @if (docItem.cid) {
+              <div class="sub-text mono-num">CID-10: {{ docItem.cid }}</div>
+            }
+          </td>
+          <td>
+            <div>{{ docItem.dentistName }}</div>
+            @if (docItem.dentistCro) {
+              <div class="sub-text mono-num">{{ docItem.dentistCro }}</div>
+            }
+          </td>
+          <td>
+            <button type="button" class="btn-outline-sm" (click)="downloadPdf(docItem)">
+              ⬇ Baixar PDF
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="empty-cell">Nenhum documento emitido encontrado.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<!-- Lista Mobile -->
+<section class="mobile-list mobile-only">
+  @for (docItem of filteredDocuments(); track docItem.id) {
+    <article class="clinical-card mobile-doc-card">
+      <div class="card-top">
+        <app-status-badge
+          [label]="docItem.type === 'receita' ? 'Receita' : 'Atestado'"
+          [variant]="docItem.type === 'receita' ? 'primary' : 'warning'"
+        />
+        <span class="mono-num date-sm">{{ formatDate(docItem.issuedAt) }}</span>
+      </div>
+
+      <div class="patient-name">{{ docItem.patientName }}</div>
+      <div class="sub-text">{{ docItem.title }} · {{ docItem.dentistName }}</div>
+
+      <div class="card-bottom">
+        <span class="sub-text mono-num">
+          {{ docItem.cid ? 'CID ' + docItem.cid : docItem.dentistCro }}
+        </span>
+        <button type="button" class="btn-outline-sm" (click)="downloadPdf(docItem)">
+          ⬇ PDF
+        </button>
+      </div>
+    </article>
+  }
+</section>
+
+<!-- Modal Emissão de Receita ou Atestado -->
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="modalOpen.set(false)">
+    <div class="modal-panel clinical-card doc-modal" (click)="$event.stopPropagation()">
+      <h2>
+        {{ form.controls.type.value === 'receita' ? 'Emitir Receita Odontológica' : 'Emitir Atestado Odontológico' }}
+      </h2>
+
+      <form [formGroup]="form" (ngSubmit)="issueDocument()" class="modal-form">
+        <label class="field">
+          <span>Paciente</span>
+          <select formControlName="patientId">
+            @for (p of patients(); track p.id) {
+              <option [value]="p.id">{{ p.name }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Tipo</span>
+            <select formControlName="type">
+              <option value="receita">Receita</option>
+              <option value="atestado">Atestado</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Carregar modelo pronto</span>
+            <select (change)="applyPreset($any($event.target).value)">
+              <option value="">Selecionar modelo...</option>
+              @for (preset of presets; track preset.label; let i = $index) {
+                <option [value]="i">{{ preset.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Título do documento</span>
+          <input type="text" formControlName="title" />
+        </label>
+
+        <label class="field">
+          <span>Conteúdo da prescrição / declaração</span>
+          <textarea rows="8" formControlName="content"></textarea>
+        </label>
+
+        @if (form.controls.type.value === 'atestado') {
+          <div class="grid-2">
+            <label class="field">
+              <span>CID-10 (opcional)</span>
+              <input type="text" formControlName="cid" placeholder="Ex: K08.1" />
+            </label>
+
+            <label class="field">
+              <span>Dias de afastamento</span>
+              <input type="number" min="0" formControlName="daysOff" class="mono-num" />
+            </label>
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="modalOpen.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="form.invalid || saving()">
+            {{ saving() ? 'Gerando PDF...' : 'Salvar e baixar PDF' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

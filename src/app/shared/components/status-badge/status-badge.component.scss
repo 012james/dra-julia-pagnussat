@@ -1,0 +1,41 @@
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: currentColor;
+  }
+
+  &[data-variant='success'] {
+    background: var(--color-success-container);
+    color: var(--color-on-success-container);
+  }
+
+  &[data-variant='warning'] {
+    background: var(--color-warning-container);
+    color: var(--color-on-warning-container);
+  }
+
+  &[data-variant='error'] {
+    background: var(--color-error-container);
+    color: var(--color-on-error-container);
+  }
+
+  &[data-variant='primary'] {
+    background: var(--color-primary-container);
+    color: var(--color-on-primary-container);
+  }
+}

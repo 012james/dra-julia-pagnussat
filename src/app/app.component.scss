@@ -1,0 +1,43 @@
+.app-shell {
+  --sidebar-width: 240px;
+
+  &:has(::ng-deep .sidebar.collapsed) {
+    --sidebar-width: 74px;
+  }
+
+  @media (max-width: 1023px) {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+.main-content {
+  margin-left: var(--sidebar-width);
+  padding: 24px;
+  min-width: 0;
+  transition: margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  @media (max-width: 1023px) {
+    margin-left: 0;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 14px 14px calc(70px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Faz as páginas internas ocuparem a altura útil sem estourar o viewport */
+@media (max-width: 1023px) {
+  ::ng-deep router-outlet + * {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

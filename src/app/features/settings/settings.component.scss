@@ -1,0 +1,145 @@
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .subtitle {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--color-on-surface-variant);
+  }
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 1023px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-box {
+  padding: 20px;
+
+  h2 {
+    font-size: 18px;
+  }
+
+  .hint {
+    margin: 4px 0 16px;
+    font-size: 13px;
+    color: var(--color-on-surface-variant);
+  }
+}
+
+.add-proc-form {
+  display: grid;
+  grid-template-columns: 1.6fr 0.8fr 0.7fr auto;
+  gap: 10px;
+  align-items: end;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--color-surface-container);
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.catalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.catalog-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-outline-variant);
+
+  &.inactive {
+    opacity: 0.55;
+  }
+
+  strong {
+    display: block;
+    font-size: 13.5px;
+  }
+
+  .meta {
+    font-size: 12px;
+    color: var(--color-on-surface-variant);
+  }
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.danger {
+  color: var(--color-error);
+}
+
+.empty-text {
+  text-align: center;
+  padding: 24px 12px;
+  font-size: 13px;
+  color: var(--color-on-surface-variant);
+}
+
+.template-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-low);
+  border: 1px solid var(--color-surface-container);
+  margin-bottom: 12px;
+
+  .template-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+  }
+
+  .badge-auto {
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-container);
+    color: var(--color-on-primary-container);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .template-body {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-on-surface-variant);
+    line-height: 19px;
+  }
+
+  .template-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+}

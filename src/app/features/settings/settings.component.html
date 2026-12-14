@@ -1,0 +1,114 @@
+<header class="page-header">
+  <div>
+    <h1>Procedimentos e WhatsApp</h1>
+    <p class="subtitle">
+      Tabela base utilizada pelo comando por voz e modelos de disparos automáticos da clínica
+    </p>
+  </div>
+
+  @if (catalog().length === 0) {
+    <button
+      type="button"
+      class="btn-outline"
+      [disabled]="saving()"
+      (click)="seedDefaultProcedures()"
+    >
+      ✨ Carregar procedimentos padrão
+    </button>
+  }
+</header>
+
+<section class="settings-grid">
+  <!-- Tabela de Procedimentos -->
+  <div class="clinical-card panel-box">
+    <h2>Tabela padrão de procedimentos</h2>
+    <p class="hint">
+      Quando o dentista ditar um procedimento por voz, o sistema buscará automaticamente o valor e a duração cadastrados aqui.
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="addProcedure()" class="add-proc-form">
+      <label class="field">
+        <span>Nome do procedimento</span>
+        <input type="text" formControlName="name" placeholder="Ex: Restauração em resina" />
+      </label>
+
+      <label class="field">
+        <span>Valor padrão (R$)</span>
+        <input type="number" step="0.01" formControlName="defaultPrice" class="mono-num" />
+      </label>
+
+      <label class="field">
+        <span>Duração (min)</span>
+        <input type="number" step="15" formControlName="defaultDurationMin" class="mono-num" />
+      </label>
+
+      <button type="submit" class="btn-primary" [disabled]="form.invalid || saving()">
+        + Adicionar
+      </button>
+    </form>
+
+    <div class="catalog-list">
+      @for (item of catalog(); track item.id) {
+        <div class="catalog-row" [class.inactive]="!item.active">
+          <div>
+            <strong>{{ item.name }}</strong>
+            <span class="meta mono-num">
+              {{ item.defaultPrice | currency : 'BRL' : 'symbol' : '1.2-2' }} ·
+              {{ item.defaultDurationMin }} min
+            </span>
+          </div>
+
+          <div class="row-actions">
+            <button type="button" class="btn-outline-sm" (click)="toggleActive(item)">
+              {{ item.active ? 'Ativo' : 'Inativo' }}
+            </button>
+            <button
+              type="button"
+              class="btn-outline-sm danger"
+              (click)="removeProcedure(item)"
+              title="Excluir"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-text">
+          Nenhum procedimento cadastrado. Adicione manualmente ou clique em "Carregar procedimentos padrão".
+        </p>
+      }
+    </div>
+  </div>
+
+  <!-- Resumo dos Disparos Automáticos WhatsApp -->
+  <div class="clinical-card panel-box">
+    <h2>Automação WhatsApp (API Oficial Meta)</h2>
+    <p class="hint">
+      Os disparos abaixo ocorrem automaticamente em segundo plano via Cloud Functions sem necessidade de celular conectado.
+    </p>
+
+    <div class="template-card">
+      <div class="template-header">
+        <strong>1. Confirmação imediata ao agendar</strong>
+        <span class="badge-auto">Gatilho automático</span>
+      </div>
+      <p class="template-body">
+        "Olá <strong>{{ '{' }}paciente{{ '}' }}</strong>, seu atendimento na clínica <strong>Júlia Pagnussat Odontologia Especializada</strong> foi agendado para o dia <strong>{{ '{' }}data{{ '}' }}</strong> às <strong>{{ '{' }}horário{{ '}' }}</strong> com <strong>{{ '{' }}dentista{{ '}' }}</strong>."
+      </p>
+    </div>
+
+    <div class="template-card">
+      <div class="template-header">
+        <strong>2. Lembrete e confirmação 24h antes (08:00)</strong>
+        <span class="badge-auto">Rotina diária 08h</span>
+      </div>
+      <p class="template-body">
+        "Olá <strong>{{ '{' }}paciente{{ '}' }}</strong>, lembramos da sua consulta amanhã (<strong>{{ '{' }}data{{ '}' }}</strong>) às <strong>{{ '{' }}horário{{ '}' }}</strong> com <strong>{{ '{' }}dentista{{ '}' }}</strong>. Toque abaixo para confirmar sua presença."
+      </p>
+      <div class="template-buttons">
+        <span>[ Confirmar consulta ]</span>
+        <span>[ Preciso remarcar ]</span>
+      </div>
+    </div>
+  </div>
+</section>

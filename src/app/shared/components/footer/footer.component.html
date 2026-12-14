@@ -1,0 +1,24 @@
+<nav class="mobile-bottom-nav" aria-label="Navegação mobile">
+  <a routerLink="/agenda" routerLinkActive="active" class="tab">
+    <app-icon name="calendar" [size]="19" />
+    <span>Agenda</span>
+  </a>
+  <a routerLink="/pacientes" routerLinkActive="active" class="tab">
+    <app-icon name="folder" [size]="19" />
+    <span>Prontuário</span>
+  </a>
+  <a routerLink="/financeiro" routerLinkActive="active" class="tab">
+    <app-icon name="credit-card" [size]="19" />
+    <span>Financeiro</span>
+  </a>
+  <a routerLink="/receitas" routerLinkActive="active" class="tab">
+    <app-icon name="file-text" [size]="19" />
+    <span>Receitas</span>
+  </a>
+  @if (auth.isAdmin()) {
+    <a routerLink="/equipe" routerLinkActive="active" class="tab">
+      <app-icon name="users" [size]="19" />
+      <span>Equipe</span>
+    </a>
+  }
+</nav>

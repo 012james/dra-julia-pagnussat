@@ -1,0 +1,489 @@
+@if (!activePatient()) {
+  <header class="page-header">
+    <div>
+      <h1>Pacientes e Prontuários</h1>
+      <p class="subtitle">
+        Selecione um paciente para acessar prontuário, fotos do Google Drive, receitas e atestados
+      </p>
+    </div>
+
+    <button type="button" class="btn-primary btn-with-icon" (click)="openNewPatientModal()">
+      <app-icon name="plus" [size]="16" />
+      <span class="desktop-only">Novo paciente</span>
+      <span class="mobile-only">Novo</span>
+    </button>
+  </header>
+
+  <section class="clinical-card toolbar">
+    <input
+      type="search"
+      class="search-input"
+      placeholder="Buscar paciente por nome ou telefone..."
+      [value]="searchTerm()"
+      (input)="searchTerm.set($any($event.target).value)"
+    />
+
+    <div class="filter-pills">
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="selectedDentistFilter() === 'all'"
+        (click)="selectedDentistFilter.set('all')"
+      >
+        Todos ({{ patients().length }})
+      </button>
+
+      @for (d of dentistList(); track d.uid) {
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="selectedDentistFilter() === d.uid"
+          (click)="selectedDentistFilter.set(d.uid)"
+        >
+          {{ d.name.split(' ').slice(0, 2).join(' ') }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- Tabela Desktop -->
+  <section class="clinical-card table-wrapper desktop-only">
+    <table>
+      <thead>
+        <tr>
+          <th>Paciente</th>
+          <th>Dentista responsável</th>
+          <th>Último atendimento</th>
+          <th>Google Drive</th>
+          <th>Financeiro</th>
+          <th>Prontuário</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of filteredPatients(); track p.id) {
+          <tr>
+            <td>
+              <div class="patient-name">{{ p.name }}</div>
+              <div class="patient-phone mono-num">{{ formatPhone(p.phone) }}</div>
+            </td>
+            <td>{{ p.primaryDentistName }}</td>
+            <td>
+              <div>{{ p.lastVisitDate ? p.lastVisitDate.split('-').reverse().join('/') : '—' }}</div>
+              <div class="sub-text">{{ p.lastProcedureTitle || 'Sem histórico' }}</div>
+            </td>
+            <td>
+              <span class="drive-pill">
+                <app-icon name="folder" [size]="14" />
+                <span>{{ p.driveFilesCount || 0 }} arquivos</span>
+              </span>
+            </td>
+            <td>
+              <span class="status-pill" [class.pending]="p.hasPendingPayment">
+                {{ p.hasPendingPayment ? 'Pendente' : 'Quitado' }}
+              </span>
+            </td>
+            <td>
+              <button type="button" class="btn-primary-sm btn-with-icon" (click)="openPatientRecord(p)">
+                <span>Abrir prontuário</span>
+                <app-icon name="arrow-right" [size]="14" />
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-cell">Nenhum paciente encontrado.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Lista Mobile -->
+  <section class="mobile-list mobile-only">
+    @for (p of filteredPatients(); track p.id) {
+      <article class="clinical-card mobile-patient-card" (click)="openPatientRecord(p)">
+        <div class="card-top">
+          <strong>{{ p.name }}</strong>
+          <span class="status-pill" [class.pending]="p.hasPendingPayment">
+            {{ p.hasPendingPayment ? 'Pendente' : 'Quitado' }}
+          </span>
+        </div>
+        <div class="sub-text">
+          {{ p.primaryDentistName }} · {{ p.lastProcedureTitle || 'Cadastro inicial' }}
+        </div>
+        <div class="card-bottom">
+          <span class="drive-link">
+            <app-icon name="folder" [size]="14" />
+            <span>{{ p.driveFilesCount || 0 }} arquivos no Drive</span>
+          </span>
+          <app-icon name="arrow-right" [size]="15" />
+        </div>
+      </article>
+    }
+  </section>
+}
+
+<!-- VISÃO 2: PRONTUÁRIO E ARQUIVOS DO PACIENTE -->
+@if (activePatient(); as patient) {
+  <header class="record-header">
+    <div>
+      <button type="button" class="back-link" (click)="backToList()">
+        <app-icon name="arrow-left" [size]="15" />
+        <span>Voltar para pacientes</span>
+      </button>
+      <h1>Prontuário e Arquivos do Paciente</h1>
+      <p class="subtitle">
+        {{ patient.name }} · Pasta sincronizada no Google Drive
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn-outline btn-with-icon" (click)="openUploadModal()">
+        <app-icon name="upload" [size]="16" />
+        <span>Enviar para o Drive</span>
+      </button>
+
+      <button type="button" class="btn-accent btn-with-icon" (click)="voiceModalOpen.set(true)">
+        <app-icon name="mic" [size]="16" />
+        <span>Incluir por voz</span>
+      </button>
+
+      <button type="button" class="btn-primary btn-with-icon" (click)="openDocumentModal('atestado')">
+        <app-icon name="file-text" [size]="16" />
+        <span>Emitir atestado</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 4 Cards de Resumo do Paciente -->
+  <section class="kpi-grid">
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">WhatsApp do paciente</span>
+      <strong class="kpi-value mono-num">{{ formatPhone(patient.phone) }}</strong>
+    </div>
+
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Arquivos no Google Drive</span>
+      <strong class="kpi-value mono-num">{{ patientDriveFiles().length }} imagens</strong>
+    </div>
+
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Total em tratamentos</span>
+      <strong class="kpi-value mono-num">
+        {{ totalTreatmentsAmount() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+      </strong>
+    </div>
+
+    <div class="clinical-card kpi-card">
+      <span class="kpi-label">Documentos emitidos</span>
+      <strong class="kpi-value mono-num">
+        {{ recipesCount() }} receitas · {{ certificatesCount() }} atest.
+      </strong>
+    </div>
+  </section>
+
+  <!-- Grid Principal: Galeria Google Drive (Esq) + Procedimentos & Documentos (Dir) -->
+  <section class="record-grid">
+    <!-- Coluna Esquerda: Imagens e Exames -->
+    <div class="clinical-card panel-box">
+      <div class="panel-header">
+        <div>
+          <h2>Imagens e Exames (Google Drive)</h2>
+          <span class="folder-path">
+            Pasta: /Clínica Júlia Pagnussat/Pacientes/{{ patient.name }}
+          </span>
+        </div>
+        <span class="sync-badge">● Sincronizado</span>
+      </div>
+
+      <div class="gallery-grid">
+        @for (file of patientDriveFiles(); track file.id) {
+          <a
+            [href]="file.webViewLink"
+            target="_blank"
+            rel="noopener"
+            class="drive-item-card"
+          >
+            <div class="thumb-box">
+              @if (file.thumbnailUrl) {
+                <img [src]="file.thumbnailUrl" [alt]="file.name" loading="lazy" />
+              } @else {
+                <span class="file-placeholder">
+                  <app-icon name="image" [size]="32" [strokeWidth]="1.5" />
+                </span>
+              }
+            </div>
+
+            <div class="file-meta">
+              <div>
+                <div class="file-title">{{ file.name }}</div>
+                <div class="file-sub">
+                  {{ file.description || 'Enviado via Google Drive' }}
+                </div>
+              </div>
+              <span class="cat-pill">{{ categoryLabel(file.category) }}</span>
+            </div>
+          </a>
+        } @empty {
+          <div class="empty-gallery">
+            <p>Nenhuma radiografia ou foto enviada ainda.</p>
+            <button type="button" class="btn-outline-sm btn-with-icon" (click)="uploadModalOpen.set(true)">
+              <app-icon name="plus" [size]="14" />
+              <span>Enviar primeiro arquivo ao Drive</span>
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Coluna Direita: Procedimentos + Atestados e Receitas -->
+    <div class="right-stack">
+      <!-- Procedimentos -->
+      <div class="clinical-card panel-box">
+        <div class="panel-header">
+          <h2>Procedimentos</h2>
+          <span class="repasse-tag">Repasse clínico</span>
+        </div>
+
+        <div class="items-list">
+          @for (appt of patientAppointments(); track appt.id) {
+            <div class="proc-row">
+              <div class="proc-top">
+                <span class="mono-num date-sm">{{ appt.date.split('-').reverse().join('/') }}</span>
+                <span class="status-pill" [class.pending]="appt.paymentStatus !== 'paid'">
+                  {{ appt.paymentStatus === 'paid' ? 'Quitado' : 'Pendente' }}
+                </span>
+              </div>
+              <div class="proc-title">{{ appt.procedureTitle }}</div>
+              <div class="proc-bottom">
+                <span class="sub-text">{{ appt.dentistName }}</span>
+                <strong class="mono-num">
+                  {{ appt.amount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+                </strong>
+              </div>
+            </div>
+          } @empty {
+            <p class="sub-text">Nenhum procedimento lançado para este paciente.</p>
+          }
+        </div>
+      </div>
+
+      <!-- Atestados e Receitas -->
+      <div class="clinical-card panel-box">
+        <div class="panel-header">
+          <h2>Atestados e Receitas</h2>
+          <div class="doc-btns">
+            <button type="button" class="btn-outline-sm btn-with-icon" (click)="openDocumentModal('atestado')">
+              <app-icon name="plus" [size]="14" />
+              <span>Atestado</span>
+            </button>
+            <button type="button" class="btn-primary-sm btn-with-icon" (click)="openDocumentModal('receita')">
+              <app-icon name="plus" [size]="14" />
+              <span>Nova receita</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="items-list">
+          @for (docItem of patientDocuments(); track docItem.id) {
+            <div class="doc-row" (click)="reprintDocument(docItem)">
+              <div>
+                <div class="doc-title">
+                  <app-icon
+                    [name]="docItem.type === 'receita' ? 'pill' : 'clipboard-list'"
+                    [size]="15"
+                  />
+                  <span>{{ docItem.title }}</span>
+                </div>
+                <div class="sub-text">
+                  Emitido por {{ docItem.dentistName }}
+                  @if (docItem.cid) {
+                    · CID {{ docItem.cid }}
+                  }
+                </div>
+              </div>
+              <span class="pdf-action" title="Baixar PDF">
+                <app-icon name="download" [size]="14" />
+                <span>PDF</span>
+              </span>
+            </div>
+          } @empty {
+            <p class="sub-text">Nenhuma receita ou atestado emitido ainda.</p>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal Comando por Voz dentro do Prontuário -->
+  @if (voiceModalOpen()) {
+    <app-voice-modal
+      [dentists]="dentistList()"
+      [procedures]="procedureCatalog()"
+      [defaultDate]="todayIso()"
+      (confirmed)="handleVoiceProcedureInRecord($event)"
+      (closed)="voiceModalOpen.set(false)"
+    />
+  }
+}
+
+<!-- MODAL: NOVO PACIENTE -->
+@if (newPatientModalOpen()) {
+  <div class="modal-backdrop" (click)="newPatientModalOpen.set(false)">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+      <h2>Cadastrar novo paciente</h2>
+
+      <form [formGroup]="newPatientForm" (ngSubmit)="createPatient()" class="modal-form">
+        <label class="field">
+          <span>Nome completo</span>
+          <input type="text" formControlName="name" placeholder="Ex: Carlos Eduardo Lima" />
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>WhatsApp</span>
+            <input type="tel" formControlName="phone" placeholder="(49) 99912-4480" />
+          </label>
+
+          <label class="field">
+            <span>Data de nascimento</span>
+            <input type="date" formControlName="birthDate" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Dentista principal</span>
+          <select formControlName="primaryDentistId">
+            @for (d of dentistList(); track d.uid) {
+              <option [value]="d.uid">{{ d.name }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="newPatientModalOpen.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="newPatientForm.invalid || saving()">
+            {{ saving() ? 'Salvando...' : 'Cadastrar paciente' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- MODAL: UPLOAD GOOGLE DRIVE -->
+@if (uploadModalOpen()) {
+  <div class="modal-backdrop" (click)="uploadModalOpen.set(false)">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+      <h2>Enviar exame ou foto para o Google Drive</h2>
+
+      <form [formGroup]="uploadForm" (ngSubmit)="submitDriveUpload()" class="modal-form">
+        <label class="field">
+          <span>Arquivo (Radiografia, Foto Clínica ou PDF)</span>
+          <input type="file" accept="image/*,.pdf" (change)="onFileChosen($event)" />
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Título do exame</span>
+            <input type="text" formControlName="title" placeholder="Ex: Radiografia Panorâmica" />
+          </label>
+
+          <label class="field">
+            <span>Categoria</span>
+            <select formControlName="category">
+              <option value="radiografia">Radiografia / DICOM</option>
+              <option value="foto_clinica">Foto Clínica</option>
+              <option value="scan_3d">Escaneamento 3D</option>
+              <option value="documento">Documento / Termo</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Observação clínica (opcional)</span>
+          <input type="text" formControlName="description" placeholder="Ex: Implante Elem. 11" />
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="uploadModalOpen.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary"
+            [disabled]="!selectedFileToUpload() || uploadForm.invalid || uploadingDrive()">
+            <app-icon name="upload" [size]="15" />
+            <span>{{ uploadingDrive() ? 'Enviando ao Drive...' : 'Enviar arquivo' }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- MODAL: EMITIR RECEITA OU ATESTADO -->
+@if (docModalOpen()) {
+  <div class="modal-backdrop" (click)="docModalOpen.set(false)">
+    <div class="modal-panel clinical-card doc-modal" (click)="$event.stopPropagation()">
+      <h2>
+        {{ docForm.controls.type.value === 'receita' ? 'Emitir Receita Odontológica' : 'Emitir Atestado Odontológico' }}
+      </h2>
+
+      <form [formGroup]="docForm" (ngSubmit)="issueAndDownloadDocument()" class="modal-form">
+        <div class="grid-2">
+          <label class="field">
+            <span>Tipo de documento</span>
+            <select formControlName="type">
+              <option value="receita">Receita</option>
+              <option value="atestado">Atestado</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Modelos prontos</span>
+            <select (change)="applyPreset($any($event.target).value)">
+              <option value="">Selecionar modelo...</option>
+              @for (preset of documentPresets; track preset.label; let i = $index) {
+                <option [value]="i">{{ preset.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Título no prontuário</span>
+          <input type="text" formControlName="title" />
+        </label>
+
+        <label class="field">
+          <span>Conteúdo do documento</span>
+          <textarea rows="8" formControlName="content"></textarea>
+        </label>
+
+        @if (docForm.controls.type.value === 'atestado') {
+          <div class="grid-2">
+            <label class="field">
+              <span>CID-10 (opcional)</span>
+              <input type="text" formControlName="cid" placeholder="Ex: K08.1" />
+            </label>
+
+            <label class="field">
+              <span>Dias de afastamento</span>
+              <input type="number" min="0" formControlName="daysOff" class="mono-num" />
+            </label>
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="docModalOpen.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="docForm.invalid || saving()">
+            {{ saving() ? 'Gerando...' : 'Salvar e baixar PDF' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

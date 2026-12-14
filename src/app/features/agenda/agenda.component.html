@@ -1,0 +1,345 @@
+<header class="agenda-header">
+  <div>
+    <h1>{{ auth.canViewAllSchedules() ? 'Agenda Multi-Dentista' : 'Minha Agenda' }}</h1>
+    <p class="subtitle">
+      {{ formattedDateDesktop() }} ·
+      @if (auth.canViewAllSchedules()) {
+        Visão Geral ({{ dentists().length }} profissionais)
+      } @else {
+        Agenda individual · Repasse {{ auth.clinicUser()?.commissionRate ?? 0 }}%
+      }
+    </p>
+  </div>
+
+  <div class="header-actions">
+    <div class="date-stepper">
+      <button type="button" class="step-btn" (click)="changeDate(-1)" aria-label="Dia anterior">
+        <app-icon name="chevron-left" [size]="16" />
+      </button>
+
+      <div class="date-picker-box">
+        <button
+          type="button"
+          class="date-picker-trigger"
+          (click)="openDatePicker(dateInput)"
+          title="Escolher data no calendário"
+        >
+          <span>{{ formattedDateLabel() }}</span>
+          <span class="cal-caret" aria-hidden="true">▾</span>
+        </button>
+
+        <input
+          #dateInput
+          type="date"
+          class="native-date-overlay"
+          [value]="selectedDate()"
+          (click)="openDatePicker(dateInput)"
+          (change)="onDatePicked($any($event.target).value)"
+          aria-label="Selecionar data no calendário"
+        />
+      </div>
+
+      <button type="button" class="step-btn" (click)="changeDate(1)" aria-label="Próximo dia">
+        <app-icon name="chevron-right" [size]="16" />
+      </button>
+    </div>
+
+    @if (!isProd) {
+      <button
+        type="button"
+        class="btn-outline btn-with-icon btn-demo"
+        [disabled]="seedingDemo()"
+        (click)="runDemoSeed()"
+        title="Preencher agenda com dados de demonstração"
+      >
+        <app-icon name="sparkles" [size]="15" />
+        <span>{{ seedingDemo() ? 'Gerando...' : 'Popular Demo' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-outline btn-with-icon btn-demo"
+        [disabled]="seedingDemo()"
+        (click)="resetDemoSeed()"
+        title="Remover dados de demonstração"
+      >
+        <app-icon name="trash" [size]="15" />
+        <span>Limpar Demo</span>
+      </button>
+    }
+
+    <button type="button" class="btn-accent btn-with-icon" (click)="voiceModalOpen.set(true)">
+      <app-icon name="mic" [size]="16" />
+      <span class="desktop-only">Incluir por voz</span>
+      <span class="mobile-only">Por voz</span>
+    </button>
+
+    <button type="button" class="btn-primary btn-with-icon" (click)="openNewModal()">
+      <app-icon name="plus" [size]="16" />
+      <span class="desktop-only">Novo agendamento</span>
+      <span class="mobile-only">Agendar</span>
+    </button>
+  </div>
+</header>
+
+<!-- KPIs -->
+<section class="kpi-grid">
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Consultas hoje</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="calendar" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">{{ totalAppointments() }} atendimentos</strong>
+    <span class="kpi-hint">{{ dentists().length }} profissional(is) em atendimento</span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Confirmação WhatsApp</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="message-circle" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">{{ confirmedCount() }} confirmados</strong>
+    <span class="kpi-hint">{{ awaitingCount() }} aguardando resposta automática</span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Faturamento previsto</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="credit-card" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">
+      {{ totalForecast() | currency : 'BRL' : 'symbol' : '1.2-2' }}
+    </strong>
+    <span class="kpi-hint">
+      {{ totalPaid() | currency : 'BRL' : 'symbol' : '1.2-2' }} já quitados
+    </span>
+  </div>
+
+  <div class="clinical-card kpi-card">
+    <div class="kpi-top">
+      <span>Repasse por dentista</span>
+      <span class="kpi-icon-badge">
+        <app-icon name="percent" [size]="16" />
+      </span>
+    </div>
+    <strong class="kpi-value mono-num">{{ commissionRangeLabel() }}</strong>
+    <span class="kpi-hint">Cálculo automático na quitação</span>
+  </div>
+</section>
+
+<!-- Seletor de dentista no Mobile (apenas quando vê todas as agendas) -->
+@if (auth.canViewAllSchedules() && dentists().length > 1) {
+  <div class="mobile-dentist-tabs mobile-only">
+    <button
+      type="button"
+      class="pill-btn"
+      [class.active]="mobileSelectedDentistId() === 'all'"
+      (click)="mobileSelectedDentistId.set('all')"
+    >
+      Todos ({{ dentists().length }})
+    </button>
+
+    @for (d of dentists(); track d.uid) {
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="mobileSelectedDentistId() === d.uid"
+        (click)="mobileSelectedDentistId.set(d.uid)"
+      >
+        {{ d.name.split(' ').slice(0, 2).join(' ') }}
+      </button>
+    }
+  </div>
+}
+
+<!-- Grade de Colunas por Dentista -->
+<section
+  class="columns-grid"
+  [class.single-column]="!auth.canViewAllSchedules() || dentists().length === 1"
+>
+  @for (dentist of visibleDentistColumns(); track dentist.uid) {
+    <div class="dentist-column clinical-card">
+      <div class="column-header">
+        <div>
+          <h2>{{ dentist.name }}</h2>
+          <span class="dentist-meta">
+            {{ dentist.specialty || 'Odontologia' }} · Repasse {{ dentist.commissionRate }}%
+          </span>
+        </div>
+        <span class="count-badge mono-num">{{ appointmentsForDentist(dentist.uid).length }}</span>
+      </div>
+
+      <div class="cards-stack">
+        @for (appt of appointmentsForDentist(dentist.uid); track appt.id) {
+          <article class="appointment-card" (click)="openEditModal(appt)">
+            <div class="card-top">
+              <span class="time-range mono-num">{{ appt.startTime }} - {{ appt.endTime }}</span>
+              <span class="wa-badge" [attr.data-status]="appt.whatsappStatus">
+                {{ whatsappLabel(appt.whatsappStatus) }}
+              </span>
+            </div>
+
+            <div class="patient-name">{{ appt.patientName }}</div>
+            <div class="procedure-title">{{ appt.procedureTitle }}</div>
+
+            <div class="card-bottom">
+              <strong class="amount mono-num">
+                {{ appt.amount | currency : 'BRL' : 'symbol' : '1.2-2' }}
+              </strong>
+
+              <div class="card-actions">
+                <span class="pay-status" [class.paid]="appt.paymentStatus === 'paid'">
+                  {{ appt.paymentStatus === 'paid' ? 'Quitado' : 'Pendente' }}
+                </span>
+
+                <button type="button" class="wa-btn btn-with-icon" (click)="openWhatsappChat(appt, $event)"
+                  title="Enviar mensagem no WhatsApp">
+                  <app-icon name="send" [size]="13" />
+                  <span>WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-slot">
+            <p>Nenhum atendimento agendado para este dia.</p>
+            <button type="button" class="btn-outline-sm" (click)="openNewModal(dentist.uid)">
+              + Agendar horário
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</section>
+
+<!-- Modal Comando por Voz -->
+@if (voiceModalOpen()) {
+  <app-voice-modal
+    [dentists]="dentists()"
+    [procedures]="procedureCatalog()"
+    [defaultDate]="selectedDate()"
+    (confirmed)="handleVoiceConfirmed($event)"
+    (closed)="voiceModalOpen.set(false)"
+  />
+}
+
+<!-- Modal Manual / Edição / Quitação -->
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="formModalOpen.set(false)">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+      <h2>{{ editingAppointment() ? 'Detalhes do agendamento' : 'Novo agendamento' }}</h2>
+
+      <form [formGroup]="appointmentForm" (ngSubmit)="saveManualAppointment()" class="manual-form">
+        <div class="grid-2">
+          <label class="field">
+            <span>Paciente</span>
+            <input
+              type="text"
+              formControlName="patientName"
+              list="patients-list"
+              placeholder="Nome completo"
+              (change)="onPatientSelected(appointmentForm.controls.patientName.value)"
+            />
+            <datalist id="patients-list">
+              @for (p of patients(); track p.id) {
+                <option [value]="p.name"></option>
+              }
+            </datalist>
+          </label>
+
+          <label class="field">
+            <span>WhatsApp do paciente</span>
+            <input type="tel" formControlName="patientPhone" placeholder="(49) 99999-0000" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Dentista responsável</span>
+          <select formControlName="dentistId">
+            @for (d of dentists(); track d.uid) {
+              <option [value]="d.uid">{{ d.name }} ({{ d.commissionRate }}%)</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Procedimento</span>
+          <input
+            type="text"
+            formControlName="procedureTitle"
+            list="procedures-list"
+            placeholder="Ex: Tratamento endodôntico (Elem. 36)"
+            (change)="onProcedureSelected(appointmentForm.controls.procedureTitle.value)"
+          />
+          <datalist id="procedures-list">
+            @for (proc of procedureCatalog(); track proc.id) {
+              <option [value]="proc.name"></option>
+            }
+          </datalist>
+        </label>
+
+        <div class="grid-3">
+          <label class="field">
+            <span>Data</span>
+            <input type="date" formControlName="date" />
+          </label>
+
+          <label class="field">
+            <span>Início</span>
+            <input type="time" formControlName="startTime" class="mono-num" />
+          </label>
+
+          <label class="field">
+            <span>Término</span>
+            <input type="time" formControlName="endTime" class="mono-num" />
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Valor (R$)</span>
+            <input type="number" step="0.01" formControlName="amount" class="mono-num" />
+          </label>
+
+          <label class="field">
+            <span>Quitação</span>
+            <select formControlName="paymentStatus">
+              <option value="pending">Pendente</option>
+              <option value="paid">Quitado</option>
+            </select>
+          </label>
+        </div>
+
+        @if (appointmentForm.controls.paymentStatus.value === 'paid') {
+          <label class="field">
+            <span>Forma de pagamento</span>
+            <select formControlName="paymentMethod">
+              <option value="pix">PIX</option>
+              <option value="credit_card">Cartão de Crédito</option>
+              <option value="debit_card">Cartão de Débito</option>
+              <option value="cash">Dinheiro</option>
+              <option value="transfer">Transferência</option>
+            </select>
+          </label>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="formModalOpen.set(false)">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="appointmentForm.invalid || saving()">
+            {{ saving() ? 'Salvando...' : 'Salvar agendamento' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+

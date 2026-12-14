@@ -1,0 +1,193 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+  <div class="modal-panel clinical-card voice-modal" (click)="$event.stopPropagation()">
+    <div class="modal-top">
+      <div>
+        <h2>{{ step() === 'capture' ? 'Agendamento por Voz' : 'Revisar Agendamento' }}</h2>
+        <p class="subtitle">
+          {{
+            step() === 'capture'
+              ? 'Dite o paciente, procedimento, data, horário e dentista'
+              : 'Confira os dados extraídos antes de salvar na agenda'
+          }}
+        </p>
+      </div>
+
+      <button type="button" class="close-btn" (click)="closed.emit()" aria-label="Fechar">
+        <app-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    @if (errorMsg()) {
+      <div class="error-banner">{{ errorMsg() }}</div>
+    }
+
+   @if (step() === 'capture') {
+      <div class="capture-body">
+        <!-- Seletor de dispositivo de microfone -->
+        <label class="field">
+          <span>Microfone ativo</span>
+          <select
+            [value]="selectedDeviceId()"
+            (change)="onMicDeviceChange($any($event.target).value)"
+          >
+            <option value="">Padrão do sistema</option>
+            @for (dev of audioDevices(); track dev.deviceId; let idx = $index) {
+              <option [value]="dev.deviceId">
+                {{ dev.label || 'Microfone ' + (idx + 1) }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <div class="mic-stage">
+          <button
+            type="button"
+            class="mic-btn"
+            [class.recording]="isListening()"
+            [disabled]="isParsing() || isRequestingMic()"
+            (click)="toggleListening()"
+            [attr.aria-label]="isListening() ? 'Parar gravação' : 'Iniciar gravação'"
+          >
+            <app-icon [name]="isListening() ? 'stop' : 'mic'" [size]="26" [strokeWidth]="1.85" />
+          </button>
+
+          <span class="mic-status">
+            @if (isRequestingMic()) {
+              Solicitando acesso ao microfone...
+            } @else if (isListening()) {
+              Gravando ({{ formattedDuration() }}) · toque em ⏹ para finalizar
+            } @else if (audioBase64()) {
+              Áudio gravado ({{ formattedDuration() }}) · clique em "Interpretar comando"
+            } @else if (transcript()) {
+              Comando digitado · clique em "Interpretar comando"
+            } @else {
+              Toque no microfone para começar a falar
+            }
+          </span>
+
+          <!-- Barra de nível de voz em tempo real -->
+          @if (isListening()) {
+            <div class="level-meter" title="Nível de captação do microfone">
+              <div class="level-fill" [style.width.%]="audioLevel()"></div>
+            </div>
+          }
+
+          <!-- Player para ouvir o que foi gravado -->
+          @if (audioPreviewUrl() && !isListening()) {
+            <audio class="audio-preview" controls [src]="audioPreviewUrl()"></audio>
+          }
+        </div>
+
+        <label class="field">
+          <span>Observação ou texto complementar (opcional se gravar áudio)</span>
+          <textarea
+            rows="3"
+            [value]="transcript()"
+            (input)="transcript.set($any($event.target).value)"
+            placeholder='Ex: "Agendar restauração em resina para Maria Silva amanhã às 14h com a Dra. Júlia no valor de 350 reais"'
+          ></textarea>
+        </label>
+
+        <div class="example-chip">
+          <strong>Dica:</strong> Se a barra verde não se mover ao falar, troque o dispositivo no seletor <em>Microfone ativo</em> acima.
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="openManualFallback()">
+            Preencher manual
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary btn-with-icon"
+            [disabled]="!canInterpret()"
+            (click)="interpretCommand()"
+          >
+            <app-icon name="sparkles" [size]="16" />
+            <span>{{ isParsing() ? 'Interpretando...' : 'Interpretar comando' }}</span>
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (step() === 'review') {
+      <form [formGroup]="reviewForm" (ngSubmit)="confirmDraft()" class="review-form">
+        @if (transcript()) {
+          <div class="transcript-quote">
+            <span>Comando:</span> "{{ transcript() }}"
+          </div>
+        }
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Paciente</span>
+            <input
+              type="text"
+              formControlName="patientName"
+              placeholder="Nome completo do paciente"
+            />
+          </label>
+
+          <label class="field">
+            <span>Dentista</span>
+            <select formControlName="dentistName">
+              @for (d of dentists(); track d.uid) {
+                <option [value]="d.name">{{ d.name }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Procedimento</span>
+          <input
+            type="text"
+            list="voice-procedures-list"
+            formControlName="procedureTitle"
+            (change)="onProcedureSelected($any($event.target).value)"
+            placeholder="Ex: Avaliação estética e profilaxia"
+          />
+          <datalist id="voice-procedures-list">
+            @for (proc of procedures(); track proc.id) {
+              <option [value]="proc.name"></option>
+            }
+          </datalist>
+        </label>
+
+        <div class="grid-3">
+          <label class="field">
+            <span>Data</span>
+            <input type="date" formControlName="date" />
+          </label>
+
+          <label class="field">
+            <span>Início</span>
+            <input type="time" formControlName="startTime" class="mono-num" />
+          </label>
+
+          <label class="field">
+            <span>Término</span>
+            <input type="time" formControlName="endTime" class="mono-num" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Valor do procedimento (R$)</span>
+          <input type="number" step="0.01" min="0" formControlName="amount" class="mono-num" />
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline btn-with-icon" (click)="backToCapture()">
+            <app-icon name="arrow-left" [size]="16" />
+            <span>Falar novamente</span>
+          </button>
+
+          <button type="submit" class="btn-primary btn-with-icon" [disabled]="reviewForm.invalid">
+            <app-icon name="check" [size]="16" />
+            <span>Confirmar na agenda</span>
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

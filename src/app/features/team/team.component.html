@@ -1,0 +1,220 @@
+<header class="page-header">
+    <div>
+        <h1>Usuários e Cargos</h1>
+        <p class="subtitle">Gerencie acessos, cargos clínicos ou administrativos, repasses e visibilidade de agenda.</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="openModal()">
+        <span>+</span>
+        <span class="desktop-only">Cadastrar usuário</span>
+        <span class="mobile-only">Novo</span>
+    </button>
+</header>
+
+<!-- KPIs -->
+<section class="kpi-grid">
+    <div class="clinical-card kpi-card">
+        <span class="kpi-label">Usuários ativos</span>
+        <strong class="kpi-value mono-num">{{ activeUsersCount() }}</strong>
+        <span class="kpi-hint">Equipe com acesso liberado</span>
+    </div>
+    <div class="clinical-card kpi-card">
+        <span class="kpi-label">Dentistas</span>
+        <strong class="kpi-value mono-num">{{ dentistsCount() }}</strong>
+        <span class="kpi-hint">Repasse médio de {{ averageCommission() }}%</span>
+    </div>
+    <div class="clinical-card kpi-card desktop-only-card">
+        <span class="kpi-label">Administradores</span>
+        <strong class="kpi-value mono-num">{{ adminsCount() }}</strong>
+        <span class="kpi-hint">Acesso total às agendas</span>
+    </div>
+    <div class="clinical-card kpi-card desktop-only-card">
+        <span class="kpi-label">Recepção</span>
+        <strong class="kpi-value mono-num">{{ receptionCount() }}</strong>
+        <span class="kpi-hint">Agendamentos e WhatsApp</span>
+    </div>
+</section>
+
+<!-- Filtros e Busca -->
+<section class="clinical-card toolbar">
+    <div class="filter-pills">
+        @for (tab of filterTabs; track tab.value) {
+        <button type="button" class="pill-btn" [class.active]="selectedRole() === tab.value"
+            (click)="selectedRole.set(tab.value)">
+            {{ tab.label }}
+        </button>
+        }
+    </div>
+
+    <input type="search" class="search-input" placeholder="Buscar por nome, e-mail ou função" [value]="searchTerm()"
+        (input)="searchTerm.set($any($event.target).value)" />
+</section>
+
+<!-- Tabela Desktop -->
+<section class="clinical-card table-wrapper desktop-only">
+    <table>
+        <thead>
+            <tr>
+                <th>PROFISSIONAL / USUÁRIO</th>
+                <th>CARGO</th>
+                <th>ESPECIALIDADE</th>
+                <th>REPASSE</th>
+                <th>AGENDA</th>
+                <th>STATUS</th>
+                <th>AÇÕES</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (user of filteredUsers(); track user.uid) {
+            <tr>
+                <td>
+                    <div class="user-cell">
+                        <div class="avatar">{{ initials(user.name) }}</div>
+                        <div>
+                            <div class="user-name">{{ user.name }}</div>
+                            <div class="user-email">{{ user.email }}</div>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <span class="role-badge" [attr.data-role]="primaryRoleClass(user.roles)">
+                        {{ formatRoles(user.roles) }}
+                    </span>
+                </td>
+                <td>{{ user.specialty || '—' }}</td>
+                <td class="mono-num">
+                    {{ user.roles.includes('dentist') ? user.commissionRate + '%' : '—' }}
+                </td>
+                <td>{{ user.calendarScope === 'all' ? 'Todas as agendas' : 'Apenas sua agenda' }}</td>
+                <td>
+                    <span class="status-pill" [class.inactive]="!user.active">
+                        {{ user.active ? 'Ativo' : 'Inativo' }}
+                    </span>
+                </td>
+                <td>
+                    <button type="button" class="btn-outline-sm" (click)="openModal(user)">
+                        ✎ Alterar
+                    </button>
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+<!-- Cards Mobile -->
+<section class="mobile-list mobile-only">
+    @for (user of filteredUsers(); track user.uid) {
+    <article class="clinical-card mobile-user-card">
+        <div class="mobile-card-top">
+            <div class="user-cell">
+                <div class="avatar">{{ initials(user.name) }}</div>
+                <div>
+                    <div class="user-name">{{ user.name }}</div>
+                    <div class="user-email">{{ user.email }}</div>
+                </div>
+            </div>
+            <span class="status-pill" [class.inactive]="!user.active">
+                {{ user.active ? 'Ativo' : 'Inativo' }}
+            </span>
+        </div>
+
+        <div class="mobile-card-mid">
+            <span class="role-badge" [attr.data-role]="primaryRoleClass(user.roles)">
+                {{ formatRoles(user.roles) }}
+            </span>
+            <span class="specialty-text">{{ user.specialty }}</span>
+        </div>
+
+        <div class="mobile-card-bottom">
+            <span class="mono-num">
+                Repasse: <strong>{{ user.roles.includes('dentist') ? user.commissionRate + '%' : '—' }}</strong>
+            </span>
+            <span>{{ user.calendarScope === 'all' ? 'Todas as agendas' : 'Apenas sua agenda' }}</span>
+            <button type="button" class="btn-outline-sm" (click)="openModal(user)">✎ Alterar</button>
+        </div>
+    </article>
+    }
+</section>
+
+<!-- Modal Cadastro / Edição -->
+@if (modalOpen()) {
+<div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-panel clinical-card" (click)="$event.stopPropagation()">
+        <h2>{{ editingUser() ? 'Alterar usuário' : 'Cadastrar usuário' }}</h2>
+
+        <form [formGroup]="form" (ngSubmit)="saveUser()">
+            <label class="field">
+                <span>Nome completo</span>
+                <input type="text" formControlName="name" placeholder="Ex: Dra. Júlia Pagnussat" />
+            </label>
+
+            <label class="field">
+                <span>E-mail de acesso</span>
+                <input type="email" formControlName="email" placeholder="julia@juliapagnussat.com.br" />
+            </label>
+
+            @if (!editingUser()) {
+            <label class="field">
+                <span>Senha inicial</span>
+                <input type="password" formControlName="password" placeholder="Mínimo 6 caracteres" />
+            </label>
+            }
+
+            <div class="field">
+                <span>Cargos e permissões</span>
+                <div class="roles-selector">
+                    <label class="checkbox-pill">
+                        <input type="checkbox" [checked]="hasFormRole('admin')" (change)="toggleRole('admin')" />
+                        <span>Administrador</span>
+                    </label>
+                    <label class="checkbox-pill">
+                        <input type="checkbox" [checked]="hasFormRole('dentist')" (change)="toggleRole('dentist')" />
+                        <span>Dentista</span>
+                    </label>
+                    <label class="checkbox-pill">
+                        <input type="checkbox" [checked]="hasFormRole('reception')"
+                            (change)="toggleRole('reception')" />
+                        <span>Recepção</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="field">
+                <label class="field">
+                    <span>Especialidade / Função</span>
+                    <input type="text" formControlName="specialty" placeholder="Ex: Implantodontia" />
+                </label>
+            </div>
+            
+            <div class="field">
+                @if (hasFormRole('dentist')) {
+                <label class="field">
+                    <span>CRO</span>
+                    <input type="text" formControlName="cro" placeholder="CRO-SC 12345" />
+                </label>
+                }
+            </div>
+
+
+            @if (hasFormRole('dentist')) {
+            <label class="field">
+                <span>Porcentagem de repasse (%)</span>
+                <input type="number" formControlName="commissionRate" min="0" max="100" />
+            </label>
+            }
+
+            <label class="checkbox-inline">
+                <input type="checkbox" formControlName="active" />
+                <span>Usuário ativo com acesso liberado</span>
+            </label>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-outline" (click)="closeModal()">Cancelar</button>
+                <button type="submit" class="btn-primary" [disabled]="saving()">
+                    {{ saving() ? 'Salvando...' : 'Salvar usuário' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+}
